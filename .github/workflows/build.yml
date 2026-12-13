@@ -1,4 +1,4 @@
-name: Build PidzX Game Booster APK
+name: Build PidzX Shizuku APK
 ​on:
 push:
 branches: [ main, master ]
@@ -6,7 +6,7 @@ workflow_dispatch:
 ​jobs:
 build-apk:
 runs-on: ubuntu-latest
-​steps:
+steps:
 - name: Checkout Repository
 uses: actions/checkout@v4
 ​- name: Setup JDK 17
@@ -14,14 +14,15 @@ uses: actions/setup-java@v4
 with:
 java-version: '17'
 distribution: 'temurin'
-​- name: Generate PidzX Android Project Structure
+​- name: Generate PidzX Shizuku Project
 run: |
-mkdir -p app/src/main/java/com/pidzx/booster
-mkdir -p app/src/main/res/layout
-mkdir -p app/src/main/res/values
-mkdir -p app/src/main/res/drawable
-​# 1. settings.gradle
-cat << 'EOF' > settings.gradle
+python3 -c '
+import os, pathlib
+​def write_file(path, content):
+p = pathlib.Path(path)
+p.parent.mkdir(parents=True, exist_ok=True)
+p.write_text(content.lstrip("\n"), encoding="utf-8")
+​write_file("settings.gradle", """
 pluginManagement {
 repositories {
 google()
@@ -37,36 +38,33 @@ mavenCentral()
 }
 }
 rootProject.name = "PidzX"
-include ':app'
-EOF
-​# 2. Root build.gradle
-cat << 'EOF' > build.gradle
+include ":app"
+""")
+​write_file("build.gradle", """
 plugins {
-id 'com.android.application' version '8.2.2' apply false
-id 'org.jetbrains.kotlin.android' version '1.9.22' apply false
+id "com.android.application" version "8.2.2" apply false
+id "org.jetbrains.kotlin.android" version "1.9.22" apply false
 }
-EOF
-​# 3. gradle.properties
-cat << 'EOF' > gradle.properties
+""")
+​write_file("gradle.properties", """
 org.gradle.jvmargs=-Xmx2048m -Dfile.encoding=UTF-8
 android.useAndroidX=true
 kotlin.code.style=official
-EOF
-​# 4. app/build.gradle
-cat << 'EOF' > app/build.gradle
+""")
+​write_file("app/build.gradle", """
 plugins {
-id 'com.android.application'
-id 'org.jetbrains.kotlin.android'
+id "com.android.application"
+id "org.jetbrains.kotlin.android"
 }
 ​android {
-namespace 'com.pidzx.booster'
+namespace "com.pidzx.booster"
 compileSdk 34
 ​defaultConfig {
 applicationId "com.pidzx.booster"
 minSdk 24
 targetSdk 34
-versionCode 2
-versionName "2.0-PixelADB"
+versionCode 3
+versionName "3.0-ShizukuPixel"
 }
 ​buildTypes {
 release {
@@ -78,29 +76,28 @@ sourceCompatibility JavaVersion.VERSION_17
 targetCompatibility JavaVersion.VERSION_17
 }
 kotlinOptions {
-jvmTarget = '17'
+jvmTarget = "17"
 }
 }
 ​dependencies {
-implementation 'androidx.core:core-ktx:1.12.0'
-implementation 'androidx.appcompat:appcompat:1.6.1'
-implementation 'com.google.android.material:material:1.11.0'
-implementation 'androidx.constraintlayout:constraintlayout:2.1.4'
+implementation "androidx.core:core-ktx:1.12.0"
+implementation "androidx.appcompat:appcompat:1.6.1"
+implementation "com.google.android.material:material:1.11.0"
+implementation "androidx.constraintlayout:constraintlayout:2.1.4"
+implementation "dev.rikka.shizuku:api:13.1.5"
+implementation "dev.rikka.shizuku:provider:13.1.5"
 }
-EOF
-​# 5. AndroidManifest.xml (Dengan Query Free Fire & Free Fire MAX + Izin WRITE_SECURE_SETTINGS untuk ADB)
-cat << 'EOF' > app/src/main/AndroidManifest.xml
+""")
+​write_file("app/src/main/AndroidManifest.xml", """
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
 xmlns:tools="http://schemas.android.com/tools">
 ​<uses-permission android:name="android.permission.KILL_BACKGROUND_PROCESSES" />
-<uses-permission android:name="android.permission.WRITE_SECURE_SETTINGS"
-tools:ignore="ProtectedPermissions" />
-<uses-permission android:name="android.permission.WRITE_SETTINGS"
-tools:ignore="ProtectedPermissions" />
+<uses-permission android:name="moe.shizuku.manager.permission.API_V23" />
 ​<queries>
 <package android:name="com.dts.freefireth" />
 <package android:name="com.dts.freefiremax" />
+<package android:name="moe.shizuku.privileged.api" />
 </queries>
 ​<application
 android:allowBackup="true"
@@ -108,7 +105,14 @@ android:icon="@drawable/ic_pidzx_logo"
 android:label="PidzX"
 android:supportsRtl="true"
 android:theme="@style/Theme.PidzX">
-<activity
+​<provider
+android:name="rikka.shizuku.ShizukuProvider"
+android:authorities="${applicationId}.shizuku"
+android:multiprocess="false"
+android:enabled="true"
+android:exported="true"
+android:permission="android.permission.INTERACT_ACROSS_USERS_FULL" />
+​<activity
 android:name=".MainActivity"
 android:exported="true"
 android:screenOrientation="portrait">
@@ -119,9 +123,8 @@ android:screenOrientation="portrait">
 </activity>
 </application>
 </manifest>
-EOF
-​# 6. Drawable Assets (Icon, Card Backgrounds, Neon Glows)
-cat << 'EOF' > app/src/main/res/drawable/ic_pidzx_logo.xml
+""")
+​write_file("app/src/main/res/drawable/ic_pidzx_logo.xml", """
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
 android:width="108dp"
 android:height="108dp"
@@ -142,8 +145,8 @@ android:pathData="M54,24 L80,39 L80,69 L54,84 L28,69 L28,39 Z" />
 android:fillColor="#FF2A85"
 android:pathData="M42,36 L68,54 L42,72 Z" />
 </vector>
-EOF
-​cat << 'EOF' > app/src/main/res/drawable/bg_cyber_card.xml
+""")
+​write_file("app/src/main/res/drawable/bg_cyber_card.xml", """
 <?xml version="1.0" encoding="utf-8"?>
 <shape xmlns:android="http://schemas.android.com/apk/res/android"
 android:shape="rectangle">
@@ -151,8 +154,8 @@ android:shape="rectangle">
 <corners android:radius="18dp" />
 <stroke android:width="1.2dp" android:color="#26314D" />
 </shape>
-EOF
-​cat << 'EOF' > app/src/main/res/drawable/bg_cyber_card_active.xml
+""")
+​write_file("app/src/main/res/drawable/bg_cyber_card_active.xml", """
 <?xml version="1.0" encoding="utf-8"?>
 <shape xmlns:android="http://schemas.android.com/apk/res/android"
 android:shape="rectangle">
@@ -163,8 +166,8 @@ android:angle="135" />
 <corners android:radius="18dp" />
 <stroke android:width="1.5dp" android:color="#00F5D4" />
 </shape>
-EOF
-​cat << 'EOF' > app/src/main/res/drawable/bg_neon_button.xml
+""")
+​write_file("app/src/main/res/drawable/bg_neon_button.xml", """
 <?xml version="1.0" encoding="utf-8"?>
 <shape xmlns:android="http://schemas.android.com/apk/res/android"
 android:shape="rectangle">
@@ -174,8 +177,8 @@ android:endColor="#00BBF9"
 android:angle="0" />
 <corners android:radius="14dp" />
 </shape>
-EOF
-​cat << 'EOF' > app/src/main/res/drawable/bg_ffmax_button.xml
+""")
+​write_file("app/src/main/res/drawable/bg_ffmax_button.xml", """
 <?xml version="1.0" encoding="utf-8"?>
 <shape xmlns:android="http://schemas.android.com/apk/res/android"
 android:shape="rectangle">
@@ -185,17 +188,16 @@ android:endColor="#9B5DE5"
 android:angle="0" />
 <corners android:radius="14dp" />
 </shape>
-EOF
-​cat << 'EOF' > app/src/main/res/drawable/bg_boost_ring.xml
+""")
+​write_file("app/src/main/res/drawable/bg_boost_ring.xml", """
 <?xml version="1.0" encoding="utf-8"?>
 <shape xmlns:android="http://schemas.android.com/apk/res/android"
 android:shape="oval">
 <solid android:color="#101624" />
 <stroke android:width="4dp" android:color="#00F5D4" />
 </shape>
-EOF
-​# 7. Themes & Colors
-cat << 'EOF' > app/src/main/res/values/themes.xml
+""")
+​write_file("app/src/main/res/values/themes.xml", """
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
 <style name="Theme.PidzX" parent="Theme.MaterialComponents.DayNight.NoActionBar">
@@ -208,9 +210,8 @@ cat << 'EOF' > app/src/main/res/values/themes.xml
 <item name="android:windowBackground">#090C14</item>
 </style>
 </resources>
-EOF
-​# 8. Main Layout (activity_main.xml) dengan Navigasi Booster, Tools, Sensitivitas + Overlay Launch Animation
-cat << 'EOF' > app/src/main/res/layout/activity_main.xml
+""")
+​write_file("app/src/main/res/layout/activity_main.xml", """
 <?xml version="1.0" encoding="utf-8"?>
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
 xmlns:app="http://schemas.android.com/apk/res-auto"
@@ -221,8 +222,7 @@ android:background="#090C14">
 android:layout_width="match_parent"
 android:layout_height="match_parent"
 android:orientation="vertical">
-​<!-- Top Cyberpunk Header -->
-<LinearLayout
+​<LinearLayout
 android:layout_width="match_parent"
 android:layout_height="wrap_content"
 android:gravity="center_vertical"
@@ -244,33 +244,32 @@ android:orientation="vertical">
 android:layout_width="wrap_content"
 android:layout_height="wrap_content"
 android:letterSpacing="0.08"
-android:text="PIDZX ENGINE"
+android:text="PIDZX SHIZUKU"
 android:textColor="#FFFFFF"
 android:textSize="20sp"
 android:textStyle="bold" />
 ​<TextView
-android:id="@+id/tvAdbStatusBadge"
+android:id="@+id/tvShizukuStatus"
 android:layout_width="wrap_content"
 android:layout_height="wrap_content"
-android:text="ADB ACCESS: CHECKING..."
-android:textColor="#00F5D4"
+android:text="SHIZUKU: MENUNGGU IZIN..."
+android:textColor="#FFB703"
 android:textSize="11sp"
 android:textStyle="bold" />
 </LinearLayout>
-​<TextView
-android:id="@+id/tvTargetProfile"
+​<Button
+android:id="@+id/btnRequestShizuku"
 android:layout_width="wrap_content"
-android:layout_height="wrap_content"
+android:layout_height="34dp"
 android:background="@drawable/bg_cyber_card_active"
-android:paddingHorizontal="10dp"
-android:paddingVertical="5dp"
-android:text="TARGET: PIXEL"
+android:paddingHorizontal="12dp"
+android:text="IZIN SHIZUKU"
 android:textColor="#00F5D4"
 android:textSize="11sp"
-android:textStyle="bold" />
+android:textStyle="bold"
+app:backgroundTint="@null" />
 </LinearLayout>
-​<!-- TAB 1: BOOSTER & LAUNCHER -->
-<ScrollView
+​<ScrollView
 android:id="@+id/pageBooster"
 android:layout_width="match_parent"
 android:layout_height="0dp"
@@ -281,8 +280,7 @@ android:layout_width="match_parent"
 android:layout_height="wrap_content"
 android:orientation="vertical"
 android:padding="18dp">
-​<!-- Core Boost Meter Card -->
-<LinearLayout
+​<LinearLayout
 android:layout_width="match_parent"
 android:layout_height="wrap_content"
 android:background="@drawable/bg_cyber_card"
@@ -338,13 +336,12 @@ android:id="@+id/tvActiveModulesCount"
 android:layout_width="wrap_content"
 android:layout_height="wrap_content"
 android:layout_marginTop="4dp"
-android:text="0/6 Modul Optimasi Aktif • Target Grafik: PIXEL"
+android:text="0/6 Modul Aktif • Target Grafik: PIXEL"
 android:textColor="#00F5D4"
 android:textSize="12sp"
 android:textStyle="bold" />
 </LinearLayout>
-​<!-- Game Launcher Section -->
-<TextView
+​<TextView
 android:layout_width="wrap_content"
 android:layout_height="wrap_content"
 android:layout_marginTop="20dp"
@@ -354,8 +351,7 @@ android:text="GAME LAUNCHER (AUTO BOOSTER)"
 android:textColor="#E2E8F0"
 android:textSize="13sp"
 android:textStyle="bold" />
-​<!-- Free Fire Biasa Launcher -->
-<LinearLayout
+​<LinearLayout
 android:layout_width="match_parent"
 android:layout_height="wrap_content"
 android:background="@drawable/bg_cyber_card"
@@ -379,7 +375,7 @@ android:id="@+id/tvStatusFF"
 android:layout_width="wrap_content"
 android:layout_height="wrap_content"
 android:layout_marginTop="2dp"
-android:text="com.dts.freefireth • Siap Diluncurkan"
+android:text="com.dts.freefireth"
 android:textColor="#94A3B8"
 android:textSize="11sp" />
 </LinearLayout>
@@ -395,8 +391,7 @@ android:textSize="12sp"
 android:textStyle="bold"
 app:backgroundTint="@null" />
 </LinearLayout>
-​<!-- Free Fire MAX Launcher -->
-<LinearLayout
+​<LinearLayout
 android:layout_width="match_parent"
 android:layout_height="wrap_content"
 android:layout_marginTop="12dp"
@@ -421,7 +416,7 @@ android:id="@+id/tvStatusFFMax"
 android:layout_width="wrap_content"
 android:layout_height="wrap_content"
 android:layout_marginTop="2dp"
-android:text="com.dts.freefiremax • Siap Diluncurkan"
+android:text="com.dts.freefiremax"
 android:textColor="#94A3B8"
 android:textSize="11sp" />
 </LinearLayout>
@@ -437,8 +432,7 @@ android:textSize="12sp"
 android:textStyle="bold"
 app:backgroundTint="@null" />
 </LinearLayout>
-​<!-- Live Console Log -->
-<LinearLayout
+​<LinearLayout
 android:layout_width="match_parent"
 android:layout_height="wrap_content"
 android:layout_marginTop="16dp"
@@ -448,7 +442,7 @@ android:padding="14dp">
 ​<TextView
 android:layout_width="wrap_content"
 android:layout_height="wrap_content"
-android:text="PIDZX REALTIME ENGINE LOG"
+android:text="PIDZX SHIZUKU REALTIME LOG"
 android:textColor="#00F5D4"
 android:textSize="11sp"
 android:textStyle="bold" />
@@ -458,14 +452,13 @@ android:layout_width="match_parent"
 android:layout_height="wrap_content"
 android:layout_marginTop="6dp"
 android:fontFamily="monospace"
-android:text="> Engine siap. Aktifkan fitur di tab Tools sebelum launch game."
+android:text="> Pastikan Shizuku sudah aktif, lalu klik IZIN SHIZUKU di pojok kanan atas."
 android:textColor="#CBD5E1"
 android:textSize="11sp" />
 </LinearLayout>
 ​</LinearLayout>
 </ScrollView>
-​<!-- TAB 2: TOOLS (DENGAN PENJELASAN FUNGSI DI BAWAH SETIAP MENU + PIXEL GRAPHIC ADB) -->
-<ScrollView
+​<ScrollView
 android:id="@+id/pageTools"
 android:layout_width="match_parent"
 android:layout_height="0dp"
@@ -480,7 +473,7 @@ android:padding="18dp">
 ​<TextView
 android:layout_width="wrap_content"
 android:layout_height="wrap_content"
-android:text="OPTIMIZATION TOOLS &amp; ADB PIXEL ENGINE"
+android:text="SHIZUKU OPTIMIZATION TOOLS"
 android:textColor="#00F5D4"
 android:textSize="13sp"
 android:textStyle="bold" />
@@ -488,11 +481,10 @@ android:textStyle="bold" />
 android:layout_width="wrap_content"
 android:layout_height="wrap_content"
 android:layout_marginBottom="14dp"
-android:text="Aktifkan modul di bawah untuk memperlancar FPS, melicinkan drag layar, dan mengubah grafik menjadi mode Pixel ringan."
+android:text="Setiap fitur langsung mengeksekusi perintah sistem melalui Shizuku untuk meringankan grafik dan melicinkan drag layar."
 android:textColor="#94A3B8"
 android:textSize="12sp" />
-​<!-- FEATURE 1: GRAFIK BURIK / PIXEL RESOLUTION (ADB) -->
-<LinearLayout
+​<LinearLayout
 android:id="@+id/cardPixelMode"
 android:layout_width="match_parent"
 android:layout_height="wrap_content"
@@ -508,7 +500,7 @@ android:orientation="horizontal">
 android:layout_width="0dp"
 android:layout_height="wrap_content"
 android:layout_weight="1"
-android:text="Grafik Burik / Target: Pixel (ADB)"
+android:text="Grafik Burik / Target: Pixel (Shizuku)"
 android:textColor="#FFFFFF"
 android:textSize="15sp"
 android:textStyle="bold" />
@@ -521,41 +513,22 @@ android:layout_height="wrap_content" />
 android:layout_width="match_parent"
 android:layout_height="wrap_content"
 android:layout_marginTop="4dp"
-android:text="Fungsi: Menurunkan skala resolusi rendering game ke mode Pixel (75% Downscale / 540p) via ADB Game Mode &amp; WindowManager agar beban GPU turun drastis, anti-lag saat war, dan drag layar terasa jauh lebih enteng."
+android:text="Fungsi: Menurunkan resolusi render Free Fire menjadi burik/pixel ringan (0.65x Downscale &amp; 540p Window Scale) via Shizuku agar GPU bekerja ekstra ringan, FPS stabil 60+, dan tarik drag lebih enteng."
 android:textColor="#A0AEC0"
 android:textSize="12sp" />
-​<LinearLayout
-android:layout_width="match_parent"
-android:layout_height="wrap_content"
-android:layout_marginTop="10dp"
-android:orientation="horizontal">
-​<Button
-android:id="@+id/btnGrantAdbHelper"
-android:layout_width="0dp"
-android:layout_height="36dp"
-android:layout_weight="1"
-android:background="@drawable/bg_cyber_card_active"
-android:text="SALIN PERINTAH ADB"
-android:textColor="#00F5D4"
-android:textSize="11sp"
-android:textStyle="bold"
-app:backgroundTint="@null" />
 ​<Button
 android:id="@+id/btnResetResolution"
-android:layout_width="wrap_content"
-android:layout_height="36dp"
-android:layout_marginStart="8dp"
-android:background="@drawable/bg_cyber_card"
-android:paddingHorizontal="12dp"
-android:text="RESET NORMAL"
+android:layout_width="match_parent"
+android:layout_height="38dp"
+android:layout_marginTop="10dp"
+android:background="@drawable/bg_cyber_card_active"
+android:text="KEMBALIKAN RESOLUSI NORMAL (RESET)"
 android:textColor="#FF2A85"
 android:textSize="11sp"
 android:textStyle="bold"
 app:backgroundTint="@null" />
 </LinearLayout>
-</LinearLayout>
-​<!-- FEATURE 2: DRAG 80% -->
-<LinearLayout
+​<LinearLayout
 android:id="@+id/cardDrag80"
 android:layout_width="match_parent"
 android:layout_height="wrap_content"
@@ -585,12 +558,11 @@ android:layout_height="wrap_content" />
 android:layout_width="match_parent"
 android:layout_height="wrap_content"
 android:layout_marginTop="4dp"
-android:text="Fungsi: Mengkalibrasi kurva akselerasi sentuhan layar dan mempercepat pointer speed sistem (pointer_speed +7) untuk memudahkan drag ke atas dan melicinkan layar saat mengarahkan crosshair."
+android:text="Fungsi: Mengatur pointer_speed ke level maksimal (+7) dan mempercepat respons sentuhan layar melalui Shizuku agar geseran drag tombol tembak ke atas lebih licin."
 android:textColor="#A0AEC0"
 android:textSize="12sp" />
 </LinearLayout>
-​<!-- FEATURE 3: SMOOTH SCREEN -->
-<LinearLayout
+​<LinearLayout
 android:id="@+id/cardSmoothScreen"
 android:layout_width="match_parent"
 android:layout_height="wrap_content"
@@ -607,7 +579,7 @@ android:orientation="horizontal">
 android:layout_width="0dp"
 android:layout_height="wrap_content"
 android:layout_weight="1"
-android:text="Smooth Screen (Zero Touch Delay)"
+android:text="Smooth Screen (Max Hz &amp; Zero Delay)"
 android:textColor="#FFFFFF"
 android:textSize="15sp"
 android:textStyle="bold" />
@@ -620,12 +592,11 @@ android:layout_height="wrap_content" />
 android:layout_width="match_parent"
 android:layout_height="wrap_content"
 android:layout_marginTop="4dp"
-android:text="Fungsi: Mengunci refresh rate layar maksimal (90Hz/120Hz) dan menonaktifkan animasi transisi sistem yang tidak perlu agar geseran layar mulus tanpa patah-patah."
+android:text="Fungsi: Mengunci refresh rate layar tertinggi dan memangkas skala animasi sistem agar geseran layar terasa mulus tanpa jeda."
 android:textColor="#A0AEC0"
 android:textSize="12sp" />
 </LinearLayout>
-​<!-- FEATURE 4: SMOOTH FPS -->
-<LinearLayout
+​<LinearLayout
 android:id="@+id/cardSmoothFps"
 android:layout_width="match_parent"
 android:layout_height="wrap_content"
@@ -642,7 +613,7 @@ android:orientation="horizontal">
 android:layout_width="0dp"
 android:layout_height="wrap_content"
 android:layout_weight="1"
-android:text="Smooth FPS (Sustained Performance)"
+android:text="Smooth FPS (HWUI &amp; Game Mode)"
 android:textColor="#FFFFFF"
 android:textSize="15sp"
 android:textStyle="bold" />
@@ -655,12 +626,11 @@ android:layout_height="wrap_content" />
 android:layout_width="match_parent"
 android:layout_height="wrap_content"
 android:layout_marginTop="4dp"
-android:text="Fungsi: Mengaktifkan Sustained Performance Mode pada CPU/GPU dan menstabilkan frame pacing agar FPS tetap rata saat zona akhir ramai."
+android:text="Fungsi: Mengaktifkan profil performa tinggi (cmd game mode performance) untuk Free Fire &amp; Free Fire MAX agar frame rate tidak drop saat pertempuran jarak dekat."
 android:textColor="#A0AEC0"
 android:textSize="12sp" />
 </LinearLayout>
-​<!-- FEATURE 5: CLEAN RAM & CACHE -->
-<LinearLayout
+​<LinearLayout
 android:id="@+id/cardClean"
 android:layout_width="match_parent"
 android:layout_height="wrap_content"
@@ -677,7 +647,7 @@ android:orientation="horizontal">
 android:layout_width="0dp"
 android:layout_height="wrap_content"
 android:layout_weight="1"
-android:text="Clean (Deep RAM &amp; Background Purger)"
+android:text="Clean (Shizuku Deep RAM &amp; Cache Trim)"
 android:textColor="#FFFFFF"
 android:textSize="15sp"
 android:textStyle="bold" />
@@ -690,12 +660,11 @@ android:layout_height="wrap_content" />
 android:layout_width="match_parent"
 android:layout_height="wrap_content"
 android:layout_marginTop="4dp"
-android:text="Fungsi: Menghentikan proses aplikasi latar belakang yang memakan RAM dan membersihkan tumpukan memori sementara sebelum membuka Free Fire."
+android:text="Fungsi: Membersihkan cache aplikasi dan menghentikan proses latar belakang berat via Shizuku sebelum membuka game."
 android:textColor="#A0AEC0"
 android:textSize="12sp" />
 </LinearLayout>
-​<!-- FEATURE 6: PING & NETWORK STABILIZER -->
-<LinearLayout
+​<LinearLayout
 android:id="@+id/cardNetStabilizer"
 android:layout_width="match_parent"
 android:layout_height="wrap_content"
@@ -725,14 +694,13 @@ android:layout_height="wrap_content" />
 android:layout_width="match_parent"
 android:layout_height="wrap_content"
 android:layout_marginTop="4dp"
-android:text="Fungsi: Mengaktifkan mode WiFi Low-Latency agar ping lebih stabil dan mengurangi delay saat tembakan masuk."
+android:text="Fungsi: Menonaktifkan penghemat daya WiFi agar sinyal tetap responsif dan ping stabil."
 android:textColor="#A0AEC0"
 android:textSize="12sp" />
 </LinearLayout>
 ​</LinearLayout>
 </ScrollView>
-​<!-- TAB 3: SENSITIVITAS OTOMATIS SESUAI DETEKSI HP -->
-<ScrollView
+​<ScrollView
 android:id="@+id/pageSensi"
 android:layout_width="match_parent"
 android:layout_height="0dp"
@@ -775,8 +743,7 @@ android:text="RAM: - | Resolusi: - | DPI Bawaan: -"
 android:textColor="#00F5D4"
 android:textSize="12sp" />
 </LinearLayout>
-​<!-- Hasil Rekomendasi Sensitivitas -->
-<LinearLayout
+​<LinearLayout
 android:layout_width="match_parent"
 android:layout_height="wrap_content"
 android:layout_marginTop="14dp"
@@ -819,16 +786,27 @@ android:id="@+id/tvSensiScopes"
 android:layout_width="match_parent"
 android:layout_height="wrap_content"
 android:lineSpacingExtra="6dp"
-android:text="Red Dot Sight: 178\n2x Scope: 172\n4x Scope: 165\nAWM Scope: 110\nLihat Sekeliling (Free Look): 145"
+android:text="Red Dot Sight: 178\n2x Scope: 172\n4x Scope: 165\nAWM Scope: 110\nLihat Sekeliling: 145"
 android:textColor="#CBD5E1"
 android:textSize="14sp" />
+​<Button
+android:id="@+id/btnApplyDpiShizuku"
+android:layout_width="match_parent"
+android:layout_height="44dp"
+android:layout_marginTop="16dp"
+android:background="@drawable/bg_ffmax_button"
+android:text="TERAPKAN DPI REKOMENDASI VIA SHIZUKU"
+android:textColor="#FFFFFF"
+android:textSize="12sp"
+android:textStyle="bold"
+app:backgroundTint="@null" />
 ​<Button
 android:id="@+id/btnRecalculateSensi"
 android:layout_width="match_parent"
 android:layout_height="44dp"
-android:layout_marginTop="16dp"
+android:layout_marginTop="10dp"
 android:background="@drawable/bg_neon_button"
-android:text="KALIBRASI ULANG &amp; SALIN SENSITIVITAS"
+android:text="SALIN SENSITIVITAS KE CLIPBOARD"
 android:textColor="#090C14"
 android:textSize="12sp"
 android:textStyle="bold"
@@ -836,8 +814,7 @@ app:backgroundTint="@null" />
 </LinearLayout>
 ​</LinearLayout>
 </ScrollView>
-​<!-- Bottom Navigation Bar -->
-<LinearLayout
+​<LinearLayout
 android:layout_width="match_parent"
 android:layout_height="64dp"
 android:background="#0D121E"
@@ -880,8 +857,7 @@ android:textStyle="bold"
 app:backgroundTint="@null" />
 </LinearLayout>
 </LinearLayout>
-​<!-- GAME BOOSTER LAUNCH OVERLAY ANIMATION -->
-<LinearLayout
+​<LinearLayout
 android:id="@+id/overlayLaunch"
 android:layout_width="match_parent"
 android:layout_height="match_parent"
@@ -901,7 +877,7 @@ android:layout_width="wrap_content"
 android:layout_height="wrap_content"
 android:layout_marginTop="20dp"
 android:letterSpacing="0.08"
-android:text="PIDZX TURBO LAUNCHING..."
+android:text="PIDZX SHIZUKU LAUNCHING..."
 android:textColor="#00F5D4"
 android:textSize="18sp"
 android:textStyle="bold" />
@@ -924,9 +900,8 @@ android:progress="0"
 android:progressTint="#00F5D4" />
 </LinearLayout>
 ​</FrameLayout>
-EOF
-​# 9. MainActivity.kt (Logika Lengkap: ADB Pixel Mode, Game Launcher Animasi, Tools, Sensitivitas Hardware)
-cat << 'EOF' > app/src/main/java/com/pidzx/booster/MainActivity.kt
+""")
+​write_file("app/src/main/java/com/pidzx/booster/MainActivity.kt", """
 package com.pidzx.booster
 ​import android.animation.ObjectAnimator
 import android.animation.ValueAnimator
@@ -940,7 +915,6 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
-import android.provider.Settings
 import android.util.DisplayMetrics
 import android.view.View
 import android.view.WindowManager
@@ -955,6 +929,7 @@ import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
 import com.google.android.material.snackbar.Snackbar
 import com.google.android.material.switchmaterial.SwitchMaterial
+import rikka.shizuku.Shizuku
 import java.io.BufferedReader
 import java.io.InputStreamReader
 import kotlin.math.roundToInt
@@ -965,7 +940,8 @@ private lateinit var pageSensi: ScrollView
 ​private lateinit var navBooster: Button
 private lateinit var navTools: Button
 private lateinit var navSensi: Button
-​private lateinit var tvAdbStatusBadge: TextView
+​private lateinit var tvShizukuStatus: TextView
+private lateinit var btnRequestShizuku: Button
 private lateinit var tvRamPercent: TextView
 private lateinit var tvBoostState: TextView
 private lateinit var tvDeviceSpecSummary: TextView
@@ -979,19 +955,45 @@ private lateinit var swSmoothFps: SwitchMaterial
 private lateinit var swClean: SwitchMaterial
 private lateinit var swNetStabilizer: SwitchMaterial
 ​private var wifiLowLatencyLock: WifiManager.WifiLock? = null
-private var hasAdbWriteSecure = false
+private var recommendedDpiValue = 480
+​private val shizukuPermissionListener = Shizuku.OnRequestPermissionResultListener { requestCode, grantResult ->
+if (requestCode == 1001) {
+updateShizukuUI()
+if (grantResult == PackageManager.PERMISSION_GRANTED) {
+appendLog("SHIZUKU TERHUBUNG! Semua perintah Grafik Pixel & Drag 80% siap.")
+showBanner("Shizuku Diizinkan! Fitur sistem aktif penuh.")
+} else {
+showBanner("Izin Shizuku ditolak.")
+}
+}
+}
+​private val binderReceivedListener = Shizuku.OnBinderReceivedListener {
+runOnUiThread { updateShizukuUI() }
+}
+​private val binderDeadListener = Shizuku.OnBinderDeadListener {
+runOnUiThread { updateShizukuUI() }
+}
 ​override fun onCreate(savedInstanceState: Bundle?) {
 super.onCreate(savedInstanceState)
 setContentView(R.layout.activity_main)
+​Shizuku.addRequestPermissionResultListener(shizukuPermissionListener)
+Shizuku.addBinderReceivedListener(binderReceivedListener)
+Shizuku.addBinderDeadListener(binderDeadListener)
 ​bindViews()
 setupNavigation()
 startPulseAnimation()
-checkAdbAccess()
+updateShizukuUI()
 detectHardwareAndCalculateSensi()
 updateRamStats()
 checkInstalledGames()
 setupToolsListeners()
 setupLauncherListeners()
+}
+​override fun onDestroy() {
+super.onDestroy()
+Shizuku.removeRequestPermissionResultListener(shizukuPermissionListener)
+Shizuku.removeBinderReceivedListener(binderReceivedListener)
+Shizuku.removeBinderDeadListener(binderDeadListener)
 }
 ​private fun bindViews() {
 pageBooster = findViewById(R.id.pageBooster)
@@ -1000,7 +1002,8 @@ pageSensi = findViewById(R.id.pageSensi)
 ​navBooster = findViewById(R.id.navBooster)
 navTools = findViewById(R.id.navTools)
 navSensi = findViewById(R.id.navSensi)
-​tvAdbStatusBadge = findViewById(R.id.tvAdbStatusBadge)
+​tvShizukuStatus = findViewById(R.id.tvShizukuStatus)
+btnRequestShizuku = findViewById(R.id.btnRequestShizuku)
 tvRamPercent = findViewById(R.id.tvRamPercent)
 tvBoostState = findViewById(R.id.tvBoostState)
 tvDeviceSpecSummary = findViewById(R.id.tvDeviceSpecSummary)
@@ -1013,6 +1016,71 @@ swSmoothScreen = findViewById(R.id.swSmoothScreen)
 swSmoothFps = findViewById(R.id.swSmoothFps)
 swClean = findViewById(R.id.swClean)
 swNetStabilizer = findViewById(R.id.swNetStabilizer)
+}
+​private fun isShizukuReady(): Boolean {
+return try {
+Shizuku.pingBinder() && Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED
+} catch (_: Exception) {
+false
+}
+}
+​private fun updateShizukuUI() {
+try {
+if (!Shizuku.pingBinder()) {
+tvShizukuStatus.text = "SHIZUKU: BELUM BERJALAN"
+tvShizukuStatus.setTextColor(0xFFFF2A85.toInt())
+btnRequestShizuku.text = "CEK SHIZUKU"
+} else if (Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED) {
+tvShizukuStatus.text = "SHIZUKU: AKTIF & TERHUBUNG"
+tvShizukuStatus.setTextColor(0xFF00F5D4.toInt())
+btnRequestShizuku.text = "AKTIF ✓"
+} else {
+tvShizukuStatus.text = "SHIZUKU: SIAP DIIZINKAN"
+tvShizukuStatus.setTextColor(0xFFFFB703.toInt())
+btnRequestShizuku.text = "IZIN SHIZUKU"
+}
+} catch (_: Exception) {
+tvShizukuStatus.text = "SHIZUKU: TIDAK TERDETEKSI"
+}
+​btnRequestShizuku.setOnClickListener {
+try {
+if (!Shizuku.pingBinder()) {
+showBanner("Buka aplikasi Shizuku terlebih dahulu dan jalankan layanannya!")
+} else if (Shizuku.checkSelfPermission() != PackageManager.PERMISSION_GRANTED) {
+Shizuku.requestPermission(1001)
+} else {
+showBanner("Shizuku sudah aktif penuh di PidzX!")
+}
+} catch (_: Exception) {
+showBanner("Instal & jalankan aplikasi Shizuku terlebih dahulu.")
+}
+}
+}
+​private fun runShizukuCommand(cmd: String): String {
+return try {
+if (isShizukuReady()) {
+val method = Shizuku::class.java.getDeclaredMethod(
+"newProcess",
+Array<String>::class.java,
+Array<String>::class.java,
+String::class.java
+)
+method.isAccessible = true
+val process = method.invoke(null, arrayOf("sh", "-c", cmd), null, null) as Process
+val reader = BufferedReader(InputStreamReader(process.inputStream))
+val output = reader.readText()
+process.waitFor()
+output
+} else {
+val process = Runtime.getRuntime().exec(arrayOf("sh", "-c", cmd))
+val reader = BufferedReader(InputStreamReader(process.inputStream))
+val output = reader.readText()
+process.waitFor()
+output
+}
+} catch (e: Exception) {
+"ERR: ${e.message}"
+}
 }
 ​private fun setupNavigation() {
 navBooster.setOnClickListener { switchTab(0) }
@@ -1053,28 +1121,6 @@ scaleY.start()
 performDeepCleanAndBoost()
 }
 }
-​private fun checkAdbAccess() {
-hasAdbWriteSecure = checkCallingOrSelfPermission(android.Manifest.permission.WRITE_SECURE_SETTINGS) ==
-PackageManager.PERMISSION_GRANTED
-if (hasAdbWriteSecure) {
-tvAdbStatusBadge.text = "ADB ACCESS: GRANTED (FULL PIXEL MODE)"
-tvAdbStatusBadge.setTextColor(0xFF00F5D4.toInt())
-} else {
-tvAdbStatusBadge.text = "ADB ACCESS: READY (GRANT VIA LADB/PC)"
-tvAdbStatusBadge.setTextColor(0xFFFFB703.toInt())
-}
-}
-​private fun executeShellCommand(command: String): String {
-return try {
-val process = Runtime.getRuntime().exec(arrayOf("sh", "-c", command))
-val reader = BufferedReader(InputStreamReader(process.inputStream))
-val output = reader.readText()
-process.waitFor()
-output
-} catch (e: Exception) {
-"ERR: ${e.message}"
-}
-}
 ​private fun applyPixelGraphicsMode(enable: Boolean) {
 val metrics = DisplayMetrics()
 @Suppress("DEPRECATION")
@@ -1082,28 +1128,28 @@ windowManager.defaultDisplay.getRealMetrics(metrics)
 val nativeW = metrics.widthPixels
 val nativeH = metrics.heightPixels
 ​if (enable) {
-// Hitung resolusi burik/pixel ringan (75% dari resolusi asli)
-val pixelW = ((nativeW * 0.75) / 2).roundToInt() * 2
-val pixelH = ((nativeH * 0.75) / 2).roundToInt() * 2
-​// 1. Terapkan Android Game Mode Downscale (Android 12+ via ADB)
-executeShellCommand("cmd game mode performance com.dts.freefireth")
-executeShellCommand("cmd game mode performance com.dts.freefiremax")
-executeShellCommand("cmd game set --mode performance --downscale 0.75 com.dts.freefireth")
-executeShellCommand("cmd game set --mode performance --downscale 0.75 com.dts.freefiremax")
-​// 2. Terapkan WindowManager Resolution Scale jika ADB permission aktif
-if (hasAdbWriteSecure) {
-executeShellCommand("wm size {pixelW}x{pixelH}")
-appendLog("PIXEL MODE AKTIF: Resolusi game diturunkan ke {pixelW}x{pixelH} (0.75x Downscale).")
-showBanner("Grafik Pixel ({pixelW}x{pixelH}) Aktif! GPU 35% lebih ringan.")
-} else {
-appendLog("PIXEL MODE PROFIL SIAP: Berikan izin ADB agar wm size {pixelW}x{pixelH} berjalan otomatis.")
-showBanner("Klik 'SALIN PERINTAH ADB' lalu tempel di LADB / Termux / PC.")
+if (!isShizukuReady()) {
+swPixelMode.isChecked = false
+showBanner("Aktifkan & Izinkan Shizuku terlebih dahulu di pojok kanan atas!")
+return
 }
+​// Skala burik / pixel 65% dari resolusi layar asli agar super ringan
+val pixelW = ((nativeW * 0.65) / 2).roundToInt() * 2
+val pixelH = ((nativeH * 0.65) / 2).roundToInt() * 2
+​runShizukuCommand("cmd game mode performance com.dts.freefireth")
+runShizukuCommand("cmd game mode performance com.dts.freefiremax")
+runShizukuCommand("cmd game set --mode performance --downscale 0.65 com.dts.freefireth")
+runShizukuCommand("cmd game set --mode performance --downscale 0.65 com.dts.freefiremax")
+runShizukuCommand("wm size {pixelW}x{pixelH}")
+​appendLog("SHIZUKU PIXEL MODE AKTIF: Resolusi diubah ke {pixelW}x{pixelH} (Downscale 0.65x).")
+showBanner("Grafik Pixel ({pixelW}x{pixelH}) Aktif via Shizuku!")
 } else {
-executeShellCommand("wm size reset")
-executeShellCommand("cmd game mode standard com.dts.freefireth")
-executeShellCommand("cmd game mode standard com.dts.freefiremax")
-appendLog("PIXEL MODE NONAKTIF: Resolusi layar dikembalikan ke standar pabrik.")
+if (isShizukuReady()) {
+runShizukuCommand("wm size reset")
+runShizukuCommand("cmd game mode standard com.dts.freefireth")
+runShizukuCommand("cmd game mode standard com.dts.freefiremax")
+}
+appendLog("PIXEL MODE NONAKTIF: Resolusi dikembalikan ke standar.")
 showBanner("Resolusi dikembalikan ke normal.")
 }
 }
@@ -1127,19 +1173,19 @@ updateActiveModulesCounter()
 animateCard(cards[swPixelMode]!!, isChecked)
 applyPixelGraphicsMode(isChecked)
 }
-​swDrag80.setOnCheckedChangeListener { , isChecked ->
+​swDrag80.setOnCheckedChangeListener { _, isChecked ->
 animateCard(cards[swDrag80]!!, isChecked)
 if (isChecked) {
-if (hasAdbWriteSecure) {
-try {
-Settings.System.putInt(contentResolver, "pointer_speed", 7)
-} catch (: Exception) {
+if (isShizukuReady()) {
+runShizukuCommand("settings put system pointer_speed 7")
 }
-}
-appendLog("DRAG 80% AKTIF: Kurva akselerasi sentuh & pointer_speed maksimal.")
-showBanner("Drag 80% aktif! Geseran layar & angkat tombol tembak lebih licin.")
+appendLog("DRAG 80% AKTIF: pointer_speed +7 diterapkan via Shizuku.")
+showBanner("Drag 80% aktif! Geseran layar & tombol tembak lebih licin.")
 } else {
-appendLog("DRAG 80% dimatikan.")
+if (isShizukuReady()) {
+runShizukuCommand("settings put system pointer_speed 0")
+}
+appendLog("Drag 80% dimatikan.")
 }
 }
 ​swSmoothScreen.setOnCheckedChangeListener { _, isChecked ->
@@ -1153,10 +1199,10 @@ params.preferredDisplayModeId = maxMode.modeId
 window.attributes = params
 }
 }
-if (hasAdbWriteSecure) {
-executeShellCommand("settings put global window_animation_scale 0.5")
-executeShellCommand("settings put global transition_animation_scale 0.5")
-executeShellCommand("settings put global animator_duration_scale 0.5")
+if (isShizukuReady()) {
+runShizukuCommand("settings put global window_animation_scale 0.5")
+runShizukuCommand("settings put global transition_animation_scale 0.5")
+runShizukuCommand("settings put global animator_duration_scale 0.5")
 }
 appendLog("SMOOTH SCREEN AKTIF: Refresh rate layar dikunci maksimal.")
 showBanner("Smooth Screen aktif!")
@@ -1170,8 +1216,12 @@ if (isChecked) {
 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
 window.setSustainedPerformanceMode(true)
 }
+if (isShizukuReady()) {
+runShizukuCommand("cmd game mode performance com.dts.freefireth")
+runShizukuCommand("cmd game mode performance com.dts.freefiremax")
+}
 window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-appendLog("SMOOTH FPS AKTIF: Sustained Performance Mode diaktifkan.")
+appendLog("SMOOTH FPS AKTIF: Game Mode Performance dikunci.")
 showBanner("Smooth FPS aktif! Frame rate lebih stabil.")
 } else {
 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
@@ -1200,7 +1250,10 @@ wifiLowLatencyLock?.acquire()
 }
 } catch (: Exception) {
 }
-appendLog("NETWORK LOW-LATENCY AKTIF: Prioritas paket WiFi diaktifkan.")
+if (isShizukuReady()) {
+runShizukuCommand("settings put global wifi_sleep_policy 2")
+}
+appendLog("NETWORK LOW-LATENCY AKTIF: Prioritas WiFi diaktifkan.")
 showBanner("Low Latency Network aktif!")
 } else {
 try {
@@ -1210,24 +1263,21 @@ if (wifiLowLatencyLock?.isHeld == true) wifiLowLatencyLock?.release()
 appendLog("Network Stabilizer dimatikan.")
 }
 }
-​findViewById<Button>(R.id.btnGrantAdbHelper).setOnClickListener {
-val adbCmd = "adb shell pm grant com.pidzx.booster android.permission.WRITE_SECURE_SETTINGS"
-val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-clipboard.setPrimaryClip(ClipData.newPlainText("PidzX ADB Command", adbCmd))
-appendLog("Perintah ADB disalin: $adbCmd")
-showBanner("Perintah ADB disalin! Jalankan di LADB / Wireless ADB / PC.")
-}
 ​findViewById<Button>(R.id.btnResetResolution).setOnClickListener {
 swPixelMode.isChecked = false
-executeShellCommand("wm size reset")
-executeShellCommand("wm density reset")
-showBanner("Resolusi & DPI layar di-reset ke bawaan pabrik.")
+if (isShizukuReady()) {
+runShizukuCommand("wm size reset")
+runShizukuCommand("wm density reset")
+showBanner("Resolusi & DPI layar di-reset ke bawaan pabrik via Shizuku.")
+} else {
+showBanner("Aktifkan Shizuku terlebih dahulu.")
+}
 }
 }
 ​private fun updateActiveModulesCounter() {
 val switches = listOf(swPixelMode, swDrag80, swSmoothScreen, swSmoothFps, swClean, swNetStabilizer)
 val activeCount = switches.count { it.isChecked }
-tvActiveModulesCount.text = "$activeCount/6 Modul Optimasi Aktif • Target Grafik: PIXEL"
+tvActiveModulesCount.text = "$activeCount/6 Modul Aktif • Target Grafik: PIXEL"
 }
 ​private fun performDeepCleanAndBoost() {
 val am = getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
@@ -1245,11 +1295,14 @@ cleanedCount++
 }
 }
 }
+if (isShizukuReady()) {
+runShizukuCommand("pm trim-caches 512M")
+}
 System.gc()
 tvBoostState.text = "OPTIMIZED!"
 updateRamStats()
-appendLog("DEEP CLEAN SELESAI: $cleanedCount proses latar belakang dibersihkan.")
-showBanner("Boost Berhasil! Memori dibersihkan untuk Free Fire.")
+appendLog("SHIZUKU DEEP CLEAN: $cleanedCount proses latar belakang & cache dibersihkan.")
+showBanner("Boost Berhasil! Memori & Cache dibersihkan.")
 }
 ​private fun updateRamStats() {
 val am = getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
@@ -1271,8 +1324,7 @@ val totalRamGb = (memInfo.totalMem / (1024.0 * 1024.0 * 1024.0)).roundToInt()
 windowManager.defaultDisplay.getRealMetrics(metrics)
 val nativeDpi = metrics.densityDpi
 val widthPx = metrics.widthPixels
-​// Kalkulasi Sensitivitas Cerdas Berdasarkan RAM, DPI Layar & Model HP
-val baseOffset = when {
+​val baseOffset = when {
 totalRamGb <= 3 -> 12
 totalRamGb <= 4 -> 8
 totalRamGb <= 6 -> 4
@@ -1284,14 +1336,12 @@ val scope2x = (170 + baseOffset).coerceIn(155, 195)
 val scope4x = (164 + baseOffset).coerceIn(150, 190)
 val awm = (108 + (baseOffset / 2)).coerceIn(95, 130)
 val freeLook = (145 + baseOffset).coerceIn(130, 175)
-​// Ukuran Tombol Tembak optimal (42% - 54%)
-val fireButtonSize = when {
+​val fireButtonSize = when {
 widthPx >= 1080 && totalRamGb >= 6 -> 46
 totalRamGb <= 4 -> 52
 else -> 48
 }
-​// Rekomendasi DPI aman untuk drag ringan
-val recommendedDpi = when {
+​recommendedDpiValue = when {
 nativeDpi <= 320 -> 440
 nativeDpi <= 440 -> 520
 else -> 560
@@ -1302,11 +1352,19 @@ findViewById<TextView>(R.id.tvDetectedPhoneDetail).text =
 "RAM: {totalRamGb}GB \vert{} Resolusi:{metrics.widthPixels}x${metrics.heightPixels} \vert{} DPI Bawaan:$nativeDpi"
 ​findViewById<TextView>(R.id.tvSensiFireButton).text = "Tombol Tembak: $fireButtonSize%"
 findViewById<TextView>(R.id.tvSensiGeneral).text = "Lihat Sekitar: $generalSensi"
-findViewById<TextView>(R.id.tvSensiDpi).text = "DPI: $recommendedDpi (Aman & Licin)"
+findViewById<TextView>(R.id.tvSensiDpi).text = "DPI: $recommendedDpiValue (Aman & Licin)"
 findViewById<TextView>(R.id.tvSensiScopes).text =
 "Red Dot Sight: $redDot\n2x Scope: $scope2x\n4x Scope:$scope4x\nAWM Scope: $awm\nLihat Sekeliling (Free Look):$freeLook"
+​findViewById<Button>(R.id.btnApplyDpiShizuku).setOnClickListener {
+if (isShizukuReady()) {
+runShizukuCommand("wm density $recommendedDpiValue")
+showBanner("DPI $recommendedDpiValue berhasil diterapkan langsung via Shizuku!")
+} else {
+showBanner("Aktifkan & Izinkan Shizuku terlebih dahulu!")
+}
+}
 ​findViewById<Button>(R.id.btnRecalculateSensi).setOnClickListener {
-val summary = "PidzX Sensi (${Build.MODEL}): Tombol Tembak fireButtonSize\% \vert{} Lihat SekitargeneralSensi | Red Dot redDot \vert{} 2xscope2x | 4x scope4x \vert{} DPIrecommendedDpi"
+val summary = "PidzX Sensi (${Build.MODEL}): Tombol Tembak fireButtonSize\% \vert{} Lihat SekitargeneralSensi | Red Dot redDot \vert{} 2xscope2x | 4x scope4x \vert{} DPIrecommendedDpiValue"
 val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
 clipboard.setPrimaryClip(ClipData.newPlainText("PidzX Sensitivity", summary))
 showBanner("Sensitivitas untuk ${Build.MODEL} berhasil disalin!")
@@ -1359,19 +1417,19 @@ rotateAnim.start()
 ​val handler = Handler(Looper.getMainLooper())
 handler.postDelayed({
 pbProgress.progress = 35
-tvStep.text = "Membersihkan RAM & Memprioritaskan Thread Game..."
+tvStep.text = "Membersihkan RAM & Cache via Shizuku..."
 performDeepCleanAndBoost()
 }, 450)
 ​handler.postDelayed({
 pbProgress.progress = 75
-tvStep.text = "Menerapkan Target Grafik: PIXEL & Kalibrasi Drag 80%..."
+tvStep.text = "Menerapkan Target Grafik: PIXEL & Drag 80%..."
 if (swPixelMode.isChecked) {
 applyPixelGraphicsMode(true)
 }
 }, 1050)
 ​handler.postDelayed({
 pbProgress.progress = 100
-tvStep.text = "PIDZX ENGINE AKTIF! Membuka $gameLabel..."
+tvStep.text = "PIDZX SHIZUKU AKTIF! Membuka $gameLabel..."
 }, 1550)
 ​handler.postDelayed({
 rotateAnim.cancel()
@@ -1389,7 +1447,8 @@ Snackbar.make(findViewById(android.R.id.content), message, Snackbar.LENGTH_SHORT
 .show()
 }
 }
-EOF
+""")
+'
 ​- name: Generate Gradle Wrapper & Build Debug APK
 run: |
 gradle wrapper --gradle-version 8.5
@@ -1398,5 +1457,5 @@ chmod +x gradlew
 ​- name: Upload PidzX APK Artifact
 uses: actions/upload-artifact@v4
 with:
-name: PidzX-Game-Booster-APK
+name: PidzX-Shizuku-Booster-APK
 path: app/build/outputs/apk/debug/app-debug.apk
